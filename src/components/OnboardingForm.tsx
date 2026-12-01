@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { groups, minutesLabel, onboarding as t, screens, stepSeconds, steps, type Field } from "@/content/onboarding";
+import { groups, minutesLabel, onboarding as t, type Field, type Form, type Screen } from "@/content/onboarding";
 import styles from "./OnboardingForm.module.css";
 
 type Value = string | string[];
@@ -10,6 +10,7 @@ type Status = "editing" | "sending" | "done" | "error";
 
 interface OnboardingFormProps {
   code: string;
+  form: Form;
 }
 
 const otherKey = (id: string) => `${id}__other`;
@@ -22,7 +23,7 @@ function isAnswered(f: Field, a: Answers): boolean {
   return typeof other === "string" && other.trim() !== "";
 }
 
-function answersAsText(a: Answers): string {
+function answersAsText(a: Answers, screens: Screen[]): string {
   const out: string[] = [];
   for (const s of screens) {
     out.push(`— ${s.title} —`);
@@ -38,7 +39,8 @@ function answersAsText(a: Answers): string {
   return out.join("\n\n");
 }
 
-export function OnboardingForm({ code }: OnboardingFormProps) {
+export function OnboardingForm({ code, form }: OnboardingFormProps) {
+  const { screens, steps, stepSeconds, welcome, doneBody } = form;
   const storageKey = `pm-onboarding-${code}`;
   const total = steps.length;
   const [step, setStep] = useState(0); // 0 = welcome, 1..total = questions
@@ -123,7 +125,7 @@ export function OnboardingForm({ code }: OnboardingFormProps) {
 
   const copyAnswers = async () => {
     try {
-      await navigator.clipboard.writeText(answersAsText(answers));
+      await navigator.clipboard.writeText(answersAsText(answers, screens));
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
@@ -136,7 +138,7 @@ export function OnboardingForm({ code }: OnboardingFormProps) {
       <div className={`${styles.stage} ${styles.center}`}>
         <div className={styles.doneMark} aria-hidden="true">✓</div>
         <h1 className={styles.question}>{t.doneTitle}</h1>
-        <p className={styles.hint}>{t.doneBody}</p>
+        <p className={styles.hint}>{doneBody}</p>
       </div>
     );
   }
@@ -151,7 +153,7 @@ export function OnboardingForm({ code }: OnboardingFormProps) {
           <ClockIcon />
           {t.totalTime(minutesLabel(totalSeconds))}
         </p>
-        {t.welcome.map((p) => (
+        {welcome.map((p) => (
           <p key={p} className={styles.welcomeText}>
             {p}
           </p>

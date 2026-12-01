@@ -24,11 +24,12 @@ export async function POST(request: Request) {
 
   if (typeof body.website === "string" && body.website !== "") return Response.json({ ok: true });
 
-  const slug = typeof body.code === "string" ? clientForCode(body.code) : null;
-  if (!slug) return Response.json({ ok: false, error: "link" }, { status: 404 });
+  const client = typeof body.code === "string" ? clientForCode(body.code) : null;
+  if (!client) return Response.json({ ok: false, error: "link" }, { status: 404 });
+  const { slug, form } = client;
 
-  const answers = cleanAnswers(body.answers);
-  const missing = missingRequired(answers);
+  const answers = cleanAnswers(body.answers, form);
+  const missing = missingRequired(answers, form);
   if (missing.length) return Response.json({ ok: false, error: "missing", missing }, { status: 400 });
 
   const webhook = process.env.ONBOARDING_WEBHOOK_URL;
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
         client: slug,
         submittedAt,
         path: `clients/${slug}/intake/${stamp}-onboarding.md`,
-        markdown: toMarkdown(slug, answers, submittedAt),
+        markdown: toMarkdown(slug, answers, submittedAt, form),
         answers,
       }),
     });
