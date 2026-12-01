@@ -1,6 +1,7 @@
 // Server-side helpers for the client onboarding form: private links, answer cleaning, and the
 // Markdown file the answers are saved as (clients/<slug>/intake/ in the ops repo).
-import { screens, allFields } from "@/content/onboarding";
+import type { Form } from "@/content/onboarding";
+import { personalForm, standardForm, type OwnQuestion } from "@/content/onboarding-forms";
 
 export type AnswerValue = string | string[];
 export type Answers = Record<string, AnswerValue>;
@@ -8,26 +9,44 @@ export type Answers = Record<string, AnswerValue>;
 const MAX_TEXT = 4000;
 const OTHER_SUFFIX = "__other";
 
+const CODE = /^[A-Za-z0-9_-]{16,64}$/;
+const SLUG = /^[a-z0-9-]{1,40}$/;
+
 /**
- * ONBOARDING_CODES maps private link codes to client folder slugs: "code1:kawtar,code2:nachwa".
+ * ONBOARDING_CODES maps private link codes to client folder slugs for the standard form: "code1:kawtar,code2:nachwa".
+ * Any variable named ONBOARDING_FORM_<NAME> holds one personal form, as JSON:
+ * {"code":"…","slug":"…","fields":["name","email"],"own":[{"id":"…","label":"…","en":"…"}]}
  * Codes are long random strings; the page 404s for anything not listed.
  */
-export function clientForCode(code: string): string | null {
-  const raw = process.env.ONBOARDING_CODES ?? "";
-  if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) return null;
-  for (const pair of raw.split(",")) {
+export function clientForCode(code: string): { slug: string; form: Form } | null {
+  if (!CODE.test(code)) return null;
+  for (const pair of (process.env.ONBOARDING_CODES ?? "").split(",")) {
     const [c, slug] = pair.split(":").map((s) => s.trim());
-    if (c && slug && c === code && /^[a-z0-9-]{1,40}$/.test(slug)) return slug;
+    if (c && slug && c === code && SLUG.test(slug)) return { slug, form: standardForm };
+  }
+  for (const [name, raw] of Object.entries(process.env)) {
+    if (!name.startsWith("ONBOARDING_FORM_") || !raw) continue;
+    try {
+      const f = JSON.parse(raw) as { code?: unknown; slug?: unknown; fields?: unknown; own?: unknown };
+      if (f.code !== code || typeof f.slug !== "string" || !SLUG.test(f.slug)) continue;
+      const ids = Array.isArray(f.fields) ? f.fields.filter((x): x is string => typeof x === "string") : [];
+      const own = (Array.isArray(f.own) ? f.own : []) as OwnQuestion[];
+      if (own.some((o) => !/^[a-z0-9_]{1,40}$/.test(o?.id ?? "") || !o.label || !o.en)) return null;
+      const form = personalForm(ids, own);
+      return form && { slug: f.slug, form };
+    } catch {
+      /* a broken variable never opens a form */
+    }
   }
   return null;
 }
 
 /** Keeps only known fields, trims and caps text, and drops options that aren't on the list. */
-export function cleanAnswers(input: unknown): Answers {
+export function cleanAnswers(input: unknown, form: Form): Answers {
   const out: Answers = {};
   if (!input || typeof input !== "object") return out;
   const src = input as Record<string, unknown>;
-  for (const f of allFields) {
+  for (const f of form.allFields) {
     const v = src[f.id];
     if (f.type === "multi") {
       if (Array.isArray(v)) {
@@ -48,8 +67,8 @@ export function cleanAnswers(input: unknown): Answers {
 }
 
 /** Ids of required questions that have no answer. */
-export function missingRequired(a: Answers): string[] {
-  return allFields
+export function missingRequired(a: Answers, form: Form): string[] {
+  return form.allFields
     .filter((f) => f.required)
     .filter((f) => {
       const v = a[f.id];
@@ -72,16 +91,16 @@ function fmt(v: AnswerValue | undefined, other?: AnswerValue): string {
     .join("\n");
 }
 
-export function toMarkdown(slug: string, a: Answers, submittedAt: string): string {
+export function toMarkdown(slug: string, a: Answers, submittedAt: string, form: Form): string {
   const lines: string[] = [
     `# ${slug} — onboarding answers`,
     "",
     `- Submitted: ${submittedAt}`,
-    "- Source: khalk.co onboarding form (Arabic). Questions: `specs/onboarding-form.md` (v2).",
+    `- Source: khalk.co onboarding form (Arabic), ${form === standardForm ? "standard" : "personal"}. Questions: \`specs/onboarding-form.md\`.`,
     "- Client data: internal only, never in anything shared.",
     "",
   ];
-  for (const s of screens) {
+  for (const s of form.screens) {
     lines.push(`## ${s.en}`, "");
     for (const f of s.fields) {
       lines.push(`**${f.en}** · ${f.label}`, "", fmt(a[f.id], a[f.id + OTHER_SUFFIX]), "");

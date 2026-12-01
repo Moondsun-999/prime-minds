@@ -511,27 +511,33 @@ export interface Step {
   fields: Field[];
 }
 
-/** One question per step, except grouped fields, which share a step. */
-export const steps: Step[] = screens.flatMap((screen) => {
-  const out: Step[] = [];
-  for (const f of screen.fields) {
-    const last = out[out.length - 1];
-    if (f.group && last && last.group === f.group) last.fields.push(f);
-    else out.push({ screen, group: f.group, fields: [f] });
-  }
-  return out;
-});
-
-export const allFields: Field[] = screens.flatMap((s) => s.fields);
-
 /** Rough seconds to answer each kind of question; used for the "time left" estimate. */
 const secondsPerType: Record<FieldType, number> = { text: 15, url: 12, choice: 8, multi: 12, textarea: 45 };
 
-/** Estimated seconds for each step, in order. */
-// Optional questions count half: many get skipped.
-export const stepSeconds: number[] = steps.map((s) =>
-  s.fields.reduce((sum, f) => sum + secondsPerType[f.type] * (f.required ? 1 : 0.5), 0),
-);
+/** One question per step, except grouped fields, which share a step. */
+export function buildForm(list: Screen[], text: { welcome: string[]; doneBody: string } = onboarding) {
+  const steps: Step[] = list.flatMap((screen) => {
+    const out: Step[] = [];
+    for (const f of screen.fields) {
+      const last = out[out.length - 1];
+      if (f.group && last && last.group === f.group) last.fields.push(f);
+      else out.push({ screen, group: f.group, fields: [f] });
+    }
+    return out;
+  });
+  return {
+    screens: list,
+    welcome: text.welcome,
+    doneBody: text.doneBody,
+    steps,
+    allFields: list.flatMap((s) => s.fields),
+    // Estimated seconds for each step, in order. Optional questions count half: many get skipped.
+    stepSeconds: steps.map((s) => s.fields.reduce((sum, f) => sum + secondsPerType[f.type] * (f.required ? 1 : 0.5), 0)),
+  };
+}
+
+export type Form = ReturnType<typeof buildForm>;
+export const mainForm = buildForm(screens);
 
 /** "نحو 7 دقائق", with correct Arabic number agreement. */
 export function minutesLabel(seconds: number): string {

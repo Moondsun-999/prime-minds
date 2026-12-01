@@ -17,7 +17,8 @@ export const metadata: Metadata = {
 
 export default async function OnboardingPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  if (!clientForCode(code)) notFound();
+  const client = clientForCode(code);
+  if (!client) notFound();
 
   return (
     <div dir="rtl" lang="ar" className={`${display.variable} ${body.variable} ${styles.page}`}>
@@ -26,7 +27,7 @@ export default async function OnboardingPage({ params }: { params: Promise<{ cod
         <span className={styles.tag}>{onboarding.title}</span>
       </header>
       <main className={styles.main}>
-        <OnboardingForm code={code} />
+        <OnboardingForm code={code} form={client.form} />
       </main>
     </div>
   );

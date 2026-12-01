@@ -28,6 +28,8 @@ Set in Vercel → Project → Settings → Environment Variables (server-only; n
 Client onboarding form (`/onboarding/<code>`):
 - `ONBOARDING_CODES`: private link codes mapped to client folder slugs, `code1:kawtar,code2:nachwa`.
   Codes are random, 16–64 letters/digits. Any code not listed gets a 404. Add a pair per new client.
+- `ONBOARDING_FORM_<NAME>`: one per client, a personal form that asks only the missing questions. JSON:
+  `{"code":"…","slug":"…","fields":["name","email"],"own":[]}`. Question ids are in `src/content/onboarding*.ts`.
 - `ONBOARDING_WEBHOOK_URL`: where `/api/onboarding` sends the answers (JSON with `client`, `path`,
   `markdown`, `answers`). The receiver saves `markdown` to `path` in the ops repo.
 - `ONBOARDING_WEBHOOK_SECRET`: sent as the `X-Onboarding-Secret` header; the receiver rejects anything else.
